@@ -3,9 +3,8 @@
 # sin tráfico y mientras duerme no corre nada. Este workflow le pide la revisión cada 30 minutos;
 # el pedido además lo despierta.
 #
-# Configuración (Settings del repo → Secrets and variables → Actions):
-#   - Variable APP_URL: URL pública del deploy, sin barra final (https://....onrender.com)
-#   - Secret ADMIN_API_KEY: la misma ADMIN_API_KEY cargada en Render
+# Necesita el secret ADMIN_API_KEY (Settings del repo → Secrets and variables → Actions),
+# con el mismo valor que en Render. Sin el secret, el workflow termina sin llamar al backend.
 #
 # GitHub solo ejecuta los workflows programados que están en la rama por defecto (main).
 # También se puede correr a mano desde la pestaña Actions (Run workflow).
@@ -22,6 +21,9 @@ concurrency:
   group: cierre-automatico
   cancel-in-progress: false
 
+env:
+  APP_URL: https://codigo-a-voluntad-g3.onrender.com
+
 jobs:
   revisar:
     runs-on: ubuntu-latest
@@ -29,17 +31,16 @@ jobs:
     steps:
       - name: Pedir la revisión de proyectos vencidos
         env:
-          APP_URL: ${{ vars.APP_URL }}
           ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
         run: |
-          if [ -z "$APP_URL" ] || [ -z "$ADMIN_API_KEY" ]; then
-            echo "::error::Falta la variable APP_URL o el secret ADMIN_API_KEY"
-            exit 1
+          if [ -z "$ADMIN_API_KEY" ]; then
+            echo "::warning::Falta el secret ADMIN_API_KEY: no se pidió la revisión"
+            exit 0
           fi
           # Si el servicio está dormido, la primera respuesta puede tardar cerca de un minuto.
           curl --fail-with-body --silent --show-error \
             --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
             -X POST \
             -H "Authorization: Bearer $ADMIN_API_KEY" \
-            "${APP_URL%/}/api/admin/cierres-automaticos"
+            "$APP_URL/api/admin/cierres-automaticos"
           echo

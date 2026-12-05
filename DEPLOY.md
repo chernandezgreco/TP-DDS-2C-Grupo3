@@ -74,10 +74,7 @@ Sin seed, el registro no tiene habilidades para elegir: las carga la administrac
 
 El backend revisa los proyectos vencidos cada 60 segundos con `setInterval`, pero mientras Render Free tiene el servicio dormido no corre. El workflow [`cierre-automatico.yml`](.github/workflows/cierre-automatico.yml) llama cada 30 minutos a `POST /api/admin/cierres-automaticos` (con `Authorization: Bearer <ADMIN_API_KEY>`), que hace la misma revisión y de paso despierta el servicio. Si coincide con una revisión del `setInterval`, las dos comparten la misma ejecución.
 
-Para activarlo, en GitHub → Settings → Secrets and variables → Actions:
-
-- Variable `APP_URL`: `https://codigo-a-voluntad-g3.onrender.com`
-- Secret `ADMIN_API_KEY`: la misma que está en Render
+Para activarlo, la dueña del repo carga en GitHub → Settings → Secrets and variables → Actions el secret `ADMIN_API_KEY`, con el mismo valor que en Render. Los colaboradores de un repo personal no pueden cargar secrets. Mientras no esté cargado, el workflow corre igual pero termina sin llamar al backend, con un aviso. La URL del deploy está fija en el workflow (`APP_URL`).
 
 GitHub solo programa los workflows de la rama por defecto, así que tiene que estar en `main`. Para probarlo sin esperar: Actions → Cierre automático de proyectos → Run workflow. GitHub puede demorar unos minutos las ejecuciones programadas y las pausa si el repo pasa 60 días sin actividad.
 
