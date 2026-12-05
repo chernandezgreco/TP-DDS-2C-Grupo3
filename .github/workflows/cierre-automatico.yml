@@ -22,7 +22,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_URL: https://codigo-a-voluntad-g3.onrender.com
+  # Para apuntar a otro deploy (por ejemplo uno de prueba), cargar la variable APP_URL en el repo.
+  # Sin la variable se usa el deploy oficial.
+  APP_URL: ${{ vars.APP_URL || 'https://codigo-a-voluntad-g3.onrender.com' }}
 
 jobs:
   revisar:
@@ -42,5 +44,5 @@ jobs:
             --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
             -X POST \
             -H "Authorization: Bearer $ADMIN_API_KEY" \
-            "$APP_URL/api/admin/cierres-automaticos"
+            "${APP_URL%/}/api/admin/cierres-automaticos"
           echo
