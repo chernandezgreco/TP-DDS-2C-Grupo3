@@ -69,6 +69,33 @@ export const pathsAdicionales = {
       },
     },
   },
+  "/api/admin/cierres-automaticos": {
+    post: {
+      ...admin,
+      tags: ["Proyectos"],
+      summary:
+        "Finaliza ya los proyectos activos cuya fecha de cierre pasó (lo llama el workflow programado)",
+      responses: {
+        ...admin.responses,
+        200: respuesta("Resultado de la revisión", {
+          type: "object",
+          properties: {
+            cerrados: { type: "integer" },
+            errores: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  proyectoId: { type: "string" },
+                  error: { type: "string" },
+                },
+              },
+            },
+          },
+        }),
+      },
+    },
+  },
 };
 for (const tipo of ["proyectos", "colectivos"])
   pathsAdicionales[`/api/rss/${tipo}.xml`] = {

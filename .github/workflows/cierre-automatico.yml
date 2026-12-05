@@ -1,0 +1,45 @@
+# Respaldo externo del cierre automático de proyectos (adicional 10).
+# El backend ya revisa cada 60 s con setInterval, pero en Render Free el servicio se duerme
+# sin tráfico y mientras duerme no corre nada. Este workflow le pide la revisión cada 30 minutos;
+# el pedido además lo despierta.
+#
+# Configuración (Settings del repo → Secrets and variables → Actions):
+#   - Variable APP_URL: URL pública del deploy, sin barra final (https://....onrender.com)
+#   - Secret ADMIN_API_KEY: la misma ADMIN_API_KEY cargada en Render
+#
+# GitHub solo ejecuta los workflows programados que están en la rama por defecto (main).
+# También se puede correr a mano desde la pestaña Actions (Run workflow).
+name: Cierre automático de proyectos
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cierre-automatico
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedir la revisión de proyectos vencidos
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$ADMIN_API_KEY" ]; then
+            echo "::error::Falta la variable APP_URL o el secret ADMIN_API_KEY"
+            exit 1
+          fi
+          # Si el servicio está dormido, la primera respuesta puede tardar cerca de un minuto.
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST \
+            -H "Authorization: Bearer $ADMIN_API_KEY" \
+            "${APP_URL%/}/api/admin/cierres-automaticos"
+          echo

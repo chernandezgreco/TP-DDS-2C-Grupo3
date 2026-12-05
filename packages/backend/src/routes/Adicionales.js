@@ -5,6 +5,7 @@ import { requiereAdministracion } from "../middlewares/requiereAdministracion.js
 import { TerminosService } from "../services/TerminosService.js";
 import { RssService } from "../services/RssService.js";
 import { sanitizarTexto } from "../utils/sanitizar.js";
+import { revisarCierresVencidos } from "../jobs/cierreAutomatico.js";
 const router = Router();
 router.get("/terminos/actual", async (req, res) =>
   res.json(await TerminosService.actual()),
@@ -50,6 +51,22 @@ router.post(
       .strict(),
   ),
   async (req, res) => res.json(await TerminosService.revisar(req.body)),
+);
+// Disparo externo del cierre automático (workflow programado de GitHub). Cubre el rato en
+// que Render Free tiene el servicio dormido y el setInterval no corre; de paso lo despierta.
+router.post(
+  "/admin/cierres-automaticos",
+  requiereAdministracion,
+  async (req, res) => {
+    const { cerrados, errores } = await revisarCierresVencidos();
+    res.json({
+      cerrados,
+      errores: errores.map(({ proyectoId, error }) => ({
+        proyectoId,
+        error: error.message,
+      })),
+    });
+  },
 );
 for (const tipo of ["proyectos", "colectivos"])
   router.get(`/rss/${tipo}.xml`, async (req, res) =>

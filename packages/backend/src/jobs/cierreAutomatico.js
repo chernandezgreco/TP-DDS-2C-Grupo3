@@ -1,5 +1,39 @@
 import { ProyectoService } from "../services/ProyectoService.js";
 
+// La revisión en curso, si hay una. La comparten el temporizador de abajo y el endpoint
+// administrativo que llama el workflow de GitHub: si alguno pide revisar mientras otra
+// revisión sigue corriendo, recibe esa misma en vez de arrancar una segunda.
+let revisionEnCurso = null;
+
+export const revisarCierresVencidos = () => {
+    if (!revisionEnCurso) {
+        revisionEnCurso = (async () => {
+            try {
+                const resultado = await ProyectoService.cerrarVencidos();
+
+                if (resultado.cerrados > 0) {
+                    console.log(
+                        `Cierre automático: ${resultado.cerrados} proyecto(s) finalizado(s).`,
+                    );
+                }
+
+                for (const { proyectoId, error } of resultado.errores) {
+                    console.error(
+                        `No se pudo cerrar el proyecto ${proyectoId}:`,
+                        error.message,
+                    );
+                }
+
+                return resultado;
+            } finally {
+                revisionEnCurso = null;
+            }
+        })();
+    }
+
+    return revisionEnCurso;
+};
+
 export const iniciarCierreAutomatico = async ({
     intervaloMs = 60000,
 } = {}) => {
@@ -9,38 +43,14 @@ export const iniciarCierreAutomatico = async ({
         );
     }
 
-    let enEjecucion = false;
-
     const revisar = async () => {
-        if (enEjecucion) {
-            return;
-        }
-
-        enEjecucion = true;
-
         try {
-            const { cerrados, errores } =
-                await ProyectoService.cerrarVencidos();
-
-            if (cerrados > 0) {
-                console.log(
-                    `Cierre automático: ${cerrados} proyecto(s) finalizado(s).`,
-                );
-            }
-
-            for (const { proyectoId, error } of errores) {
-                console.error(
-                    `No se pudo cerrar el proyecto ${proyectoId}:`,
-                    error.message,
-                );
-            }
+            await revisarCierresVencidos();
         } catch (error) {
             console.error(
                 "Falló la revisión de cierres automáticos:",
                 error.message,
             );
-        } finally {
-            enEjecucion = false;
         }
     };
 
